@@ -9,39 +9,43 @@ const peliculaCollection = client.db("cine-db").collection("peliculas");
 async function handleInsertActorRequest(req, res) {
     let data = req.body;
 
-    await peliculaCollection.findOne({ nombre: data.idPelicula })
-        .then(async (pelicula) => {
-            if (pelicula === null) {
-                return res.status(404).send("La película no existe");
-            }
+    try {
+        let oid = ObjectId.createFromHexString(data.idPelicula);
 
-            if (!pelicula._id) {
-                return res.status(500).send("Error interno del servidor");
-            }
+        await peliculaCollection.findOne({ _id: oid })
+            .then(async (pelicula) => {
+                if (pelicula === null) {
+                    return res.status(404).send("La película no existe");
+                }
 
-            let actor = { ...Actor };
+                if (!pelicula._id) {
+                    return res.status(500).send("Error interno del servidor");
+                }
 
-            actor.idPelicula = data.idPelicula;
-            actor.nombre = data.nombre;
-            actor.edad = data.edad;
-            actor.estaRetirado = data.estaRetirado;
-            actor.premios = data.premios;
+                let actor = { ...Actor};
+                    
+                    actor.idPelicula = oid;
+                    actor.nombre = data.nombre;
+                    actor.edad = data.edad;
+                    actor.estaRetirado = data.estaRetirado;
+                    actor.premios = data.premios;
+                    
+                await actorCollection.insertOne(actor)
+                    .then((data) => {
+                        if (data === null) {
+                            return res.status(400).send("Error al insertar registro");
+                        }
 
-
-
-            await actorCollection.insertOne(actor)
-                .then((data) => {
-                    if (data === null) {
-                        return res.status(400).send("Error al insertar registro");
-                    }
-
-                    return res.status(201).send(data);
-                })
-                .catch((e) => { return res.status(500).send({ error: e }) });
-        })
-        .catch((e) => {
-            return res.status(500).send({ error: e });
-        })
+                        return res.status(201).send(data);
+                    })
+                    .catch((e) => { return res.status(500).send({ error: e }) });
+            })
+            .catch((e) => {
+                return res.status(500).send({ error: e });
+            })
+    } catch (e) {
+        return res.status(400).send("Id de película mal formado");
+    }
 }
 
 
@@ -71,13 +75,21 @@ async function handleGetActorByIdRequest(req, res) {
     } catch (e) { return res.status(400).send("Id mal formado"); }
 }
 
+
 async function handleGetActoresByPeliculaIdRequest(req, res) {
     let idPelicula = req.params.pelicula;
 
-    await actorCollection.find({ idPelicula: idPelicula }).toArray()
+    try {
+        let oid = ObjectId.createFromHexString(idPelicula);
+
+        await actorCollection.find({ idPelicula: oid }).toArray()
         .then((data) => { return res.status(200).send(data); })
-        .catch((e) => { return res.status(500).send({ error: e });
+        .catch((e) => {
+            return res.status(500).send({ error: e });
         });
+    } catch (e) {
+        return res.status(400).send("Id mal formado");
+    } 
 }
 
 
